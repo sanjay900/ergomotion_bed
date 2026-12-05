@@ -1,0 +1,90 @@
+# Example config for a Keeson MC120PR / MC122SP controlled bed
+# (Ergomotion, Serta, Tempur, GhostBed, Askona, Sealy Ease ...).
+#
+# Wiring (no diode needed), Mini-Fit 4-pin on the control box, latch up:
+#   pin 3 (+27..29 V) -> buck converter IN+   (buck must be rated >= 32 V input!)
+#   pin 1 (GND)       -> buck IN-  and ESP32 GND
+#   buck OUT (5.0 V)  -> ESP32 5V / VIN
+#   pin 2 (data)      -> ESP32 GPIO16 directly
+#   pin 4             -> not connected
+
+esphome:
+  name: bed
+  friendly_name: Bed
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+external_components:
+  - source: github://sanjay900/ergomotion_bed
+
+logger:
+  # level: VERBOSE   # shows every TX frame; VERY_VERBOSE shows every RX frame
+
+api:
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+ergomotion_bed:
+  id: bed
+  pin: GPIO16
+  # tx_delay: 5ms              # quiet time after a bed broadcast before injecting
+  # stop_duration: 600ms       # how long "full stop" frames are sent
+  # preset_start_timeout: 3s   # give up on a preset if the bed doesn't start moving
+
+cover:
+  - platform: ergomotion_bed
+    name: Head
+    motor: head
+    # Raw values from the "Head position" sensor at flat / fully raised.
+    # Setting max_position enables % positioning in Home Assistant.
+    # min_position: 0
+    # max_position: 10000
+  - platform: ergomotion_bed
+    name: Foot
+    motor: foot
+    # max_position: 10000
+
+button:
+  - platform: ergomotion_bed
+    name: Zero G
+    type: zero_g
+  - platform: ergomotion_bed
+    name: Flat
+    type: flat
+  - platform: ergomotion_bed
+    name: Stop
+    type: stop
+
+  # Example for probing undocumented functions (light, massage, memory...):
+  # holds an arbitrary payload (packet bytes 2..6) for 1 s.
+  # - platform: template
+  #   name: Probe
+  #   on_press:
+  #     - lambda: 'id(bed).send_raw({0x00, 0x00, 0x00, 0x00, 0x01}, 1000);'
+
+sensor:
+  - platform: ergomotion_bed
+    head_position:
+      name: Head position (raw)
+    foot_position:
+      name: Foot position (raw)
+    head_load:
+      name: Head load
+      disabled_by_default: true
+    foot_load:
+      name: Foot load
+      disabled_by_default: true
+
+binary_sensor:
+  - platform: ergomotion_bed
+    preset_moving:
+      name: Moving to preset
+    connected:
+      name: Bed link
