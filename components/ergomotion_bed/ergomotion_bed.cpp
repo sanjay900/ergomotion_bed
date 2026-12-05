@@ -125,9 +125,10 @@ void ErgomotionBed::dump_config() {
 void ErgomotionBed::loop() {
   if (!this->uart_ok_)
     return;
+  this->read_bus_(millis());
+  // Take the timestamp AFTER parsing: frame handlers stamp times with millis(),
+  // and an earlier `now` would make (now - stamp) underflow.
   const uint32_t now = millis();
-
-  this->read_bus_(now);
 
   // Connection state
   bool connected = this->last_bed_frame_ms_ != 0 && (now - this->last_bed_frame_ms_) < CONNECTED_TIMEOUT_MS;
