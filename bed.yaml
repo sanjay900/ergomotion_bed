@@ -11,6 +11,7 @@
 esphome:
   name: bed
   friendly_name: Bed
+  area: Bedroom   # Home Assistant groups the bed's cards under this area
 
 esp32:
   board: esp32dev

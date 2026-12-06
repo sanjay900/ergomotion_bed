@@ -1,7 +1,7 @@
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome.components import sensor
-from esphome.const import STATE_CLASS_MEASUREMENT
+from esphome.const import ENTITY_CATEGORY_DIAGNOSTIC, STATE_CLASS_MEASUREMENT
 
 from . import CONF_ERGOMOTION_BED_ID, ErgomotionBed
 
@@ -12,10 +12,20 @@ CONF_FOOT_POSITION = "foot_position"
 CONF_HEAD_LOAD = "head_load"
 CONF_FOOT_LOAD = "foot_load"
 
+# Raw values are for calibration/debugging, so they're diagnostic: Home Assistant
+# keeps them off auto-generated dashboards and lists them under "Diagnostic".
 _POS = dict(
-    accuracy_decimals=0, state_class=STATE_CLASS_MEASUREMENT, icon="mdi:angle-acute"
+    accuracy_decimals=0,
+    state_class=STATE_CLASS_MEASUREMENT,
+    icon="mdi:angle-acute",
+    entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
 )
-_LOAD = dict(accuracy_decimals=0, state_class=STATE_CLASS_MEASUREMENT, icon="mdi:weight")
+_LOAD = dict(
+    accuracy_decimals=0,
+    state_class=STATE_CLASS_MEASUREMENT,
+    icon="mdi:weight",
+    entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+)
 
 CONFIG_SCHEMA = cv.Schema(
     {

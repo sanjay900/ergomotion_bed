@@ -1,7 +1,7 @@
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome.components import button
-from esphome.const import CONF_TYPE
+from esphome.const import CONF_ICON, CONF_TYPE
 
 from . import CONF_ERGOMOTION_BED_ID, ErgomotionBed, ergomotion_bed_ns
 
@@ -17,11 +17,26 @@ BUTTON_TYPES = {
     "stop": ButtonType.STOP,
 }
 
-CONFIG_SCHEMA = button.button_schema(ErgomotionButton).extend(
-    {
-        cv.GenerateID(CONF_ERGOMOTION_BED_ID): cv.use_id(ErgomotionBed),
-        cv.Required(CONF_TYPE): cv.enum(BUTTON_TYPES, lower=True),
-    }
+BUTTON_ICONS = {
+    "zero_g": "mdi:seat-recline-extra",
+    "flat": "mdi:bed",
+    "stop": "mdi:stop",
+}
+
+
+def _default_icon(config):
+    config.setdefault(CONF_ICON, BUTTON_ICONS[config[CONF_TYPE]])
+    return config
+
+
+CONFIG_SCHEMA = cv.All(
+    button.button_schema(ErgomotionButton).extend(
+        {
+            cv.GenerateID(CONF_ERGOMOTION_BED_ID): cv.use_id(ErgomotionBed),
+            cv.Required(CONF_TYPE): cv.enum(BUTTON_TYPES, lower=True),
+        }
+    ),
+    _default_icon,
 )
 
 

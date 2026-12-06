@@ -38,6 +38,43 @@ Requirements: ESP32 family (any variant; esp-idf or arduino framework), ESPHome
 - **Sensors**: raw head/foot position and load.
 - **Binary sensors**: `preset_moving` (status byte 11 bit 0x04), `connected`.
 
+Entities carry the metadata Home Assistant uses to pick cards on its own. Covers
+and buttons get default icons (override with `icon:`). The raw position/load
+sensors and `connected` are diagnostic, so they stay off auto-generated dashboards
+and are listed under *Diagnostic* on the device page. Set `area:` under `esphome:`
+so the bed shows up in that room on the Areas dashboard.
+
+## Dashboard card
+
+To use a hand-made card instead, paste this into a dashboard (*Edit → Add card →
+Manual*). The entity IDs assume `name: bed` and the entity names from
+[bed.yaml](bed.yaml). The position slider only appears once `max_position` is set.
+
+```yaml
+type: vertical-stack
+cards:
+  - type: tile
+    entity: cover.bed_head
+    features:
+      - type: cover-open-close
+      - type: cover-position
+  - type: tile
+    entity: cover.bed_foot
+    features:
+      - type: cover-open-close
+      - type: cover-position
+  - type: grid
+    columns: 3
+    square: false
+    cards:
+      - type: button
+        entity: button.bed_zero_g
+      - type: button
+        entity: button.bed_flat
+      - type: button
+        entity: button.bed_stop
+```
+
 ## Calibrating positions
 
 The positions are *virtual*: the box estimates them from run time and current, so

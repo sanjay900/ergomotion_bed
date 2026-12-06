@@ -1,6 +1,7 @@
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome.components import cover
+from esphome.const import CONF_ICON
 
 from . import CONF_ERGOMOTION_BED_ID, ErgomotionBed, ergomotion_bed_ns
 
@@ -17,9 +18,13 @@ ErgomotionCover = ergomotion_bed_ns.class_(
 )
 Motor = ergomotion_bed_ns.enum("Motor", is_class=True)
 MOTORS = {"head": Motor.HEAD, "foot": Motor.FOOT}
+# No cover device class fits a bed, so give each motor a default icon instead
+# of Home Assistant's generic window shade.
+MOTOR_ICONS = {"head": "mdi:bed-king", "foot": "mdi:foot-print"}
 
 
 def _validate(config):
+    config.setdefault(CONF_ICON, MOTOR_ICONS[config[CONF_MOTOR]])
     if CONF_MAX_POSITION in config and config[CONF_MAX_POSITION] <= config[CONF_MIN_POSITION]:
         raise cv.Invalid(f"{CONF_MAX_POSITION} must be greater than {CONF_MIN_POSITION}")
     return config
