@@ -417,6 +417,13 @@ float ErgomotionCover::raw_to_pos_(uint16_t raw) const {
 
 void ErgomotionCover::publish_(cover::CoverOperation op) {
   float pos = this->have_pos_ ? this->raw_to_pos_(this->raw_pos_) : this->position;
+  if (this->raise_number_ != nullptr && this->have_pos_) {
+    const int pct = int(lroundf(pos * 100.0f));
+    if (pct != this->last_raise_pct_) {
+      this->last_raise_pct_ = pct;
+      this->raise_number_->publish_state(pct);
+    }
+  }
   if (op == this->current_operation && pos == this->position)
     return;
   this->current_operation = op;
@@ -473,6 +480,12 @@ void ErgomotionCover::cancel() {
     return;
   this->dir_ = 0;
   this->publish_(cover::COVER_OPERATION_IDLE);
+}
+
+void ErgomotionRaiseNumber::control(float value) {
+  // Don't publish the target: the slider follows the real position as the
+  // motor moves. 0 and 100 drive to the end of travel like close/open.
+  this->cover_->make_call().set_position(value / 100.0f).perform();
 }
 
 uint8_t ErgomotionCover::get_mask(uint32_t now) {

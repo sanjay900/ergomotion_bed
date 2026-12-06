@@ -33,6 +33,10 @@ Requirements: ESP32 family (any variant; esp-idf or arduino framework), ESPHome
   (~139 ms) until you press stop, the end of travel is reached (position stops changing),
   or `travel_timeout` expires. Then "full stop" frames are sent so the motor stops
   immediately. Set `max_position` to enable % positioning.
+- **Numbers** `Head raise` / `Foot raise`: added for each cover once `max_position`
+  is set. A 0–100 % slider that fills as the bed rises; HA draws cover sliders the
+  other way round (full when closed). Customise with `raise_number:` (any number
+  options, e.g. `name:`), or turn it off with `raise_number: false`.
 - **Buttons**: `zero_g`, `flat` (sent until the bed reports it is moving by itself),
   `stop`.
 - **Sensors**: raw head/foot position and load.
@@ -48,7 +52,7 @@ so the bed shows up in that room on the Areas dashboard.
 
 To use a hand-made card instead, paste this into a dashboard (*Edit → Add card →
 Manual*). The entity IDs assume `name: bed` and the entity names from
-[bed.yaml](bed.yaml). The position slider only appears once `max_position` is set.
+[bed.yaml](bed.yaml). The raise sliders only exist once `max_position` is set.
 
 ```yaml
 type: vertical-stack
@@ -57,12 +61,20 @@ cards:
     entity: cover.bed_head
     features:
       - type: cover-open-close
-      - type: cover-position
+  - type: tile
+    entity: number.bed_head_raise
+    features:
+      - type: numeric-input
+        style: slider
   - type: tile
     entity: cover.bed_foot
     features:
       - type: cover-open-close
-      - type: cover-position
+  - type: tile
+    entity: number.bed_foot_raise
+    features:
+      - type: numeric-input
+        style: slider
   - type: grid
     columns: 3
     square: false

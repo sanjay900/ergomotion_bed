@@ -44,7 +44,8 @@ cover:
     name: Head
     motor: head
     # Raw values from the "Head position" sensor at flat / fully raised.
-    # Setting max_position enables % positioning in Home Assistant.
+    # Setting max_position enables % positioning in Home Assistant, and adds a
+    # "Head raise" 0-100 % slider (raise_number: false to turn it off).
     # min_position: 0
     # max_position: 10000
   - platform: ergomotion_bed

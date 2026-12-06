@@ -9,6 +9,7 @@
 #include "esphome/components/binary_sensor/binary_sensor.h"
 #include "esphome/components/button/button.h"
 #include "esphome/components/cover/cover.h"
+#include "esphome/components/number/number.h"
 #include "esphome/components/sensor/sensor.h"
 
 namespace esphome {
@@ -35,6 +36,7 @@ enum class ButtonType : uint8_t { ZERO_G, FLAT, STOP };
 enum class Preset : uint8_t { NONE, ZERO_G, FLAT };
 
 class ErgomotionCover;
+class ErgomotionRaiseNumber;
 
 class ErgomotionBed : public Component {
  public:
@@ -137,6 +139,7 @@ class ErgomotionCover : public cover::Cover, public Parented<ErgomotionBed> {
   }
   void set_travel_timeout(uint32_t ms) { this->travel_timeout_ms_ = ms; }
   void set_stall_timeout(uint32_t ms) { this->stall_timeout_ms_ = ms; }
+  void set_raise_number(ErgomotionRaiseNumber *n) { this->raise_number_ = n; }
 
   cover::CoverTraits get_traits() override;
 
@@ -169,6 +172,20 @@ class ErgomotionCover : public cover::Cover, public Parented<ErgomotionBed> {
 
   bool have_pos_{false};
   uint16_t raw_pos_{0};
+
+  // Optional 0-100 % slider mirroring this cover. HA draws cover sliders as
+  // "amount covered" (full when closed), which reads upside down for a bed.
+  ErgomotionRaiseNumber *raise_number_{nullptr};
+  int last_raise_pct_{-1};
+};
+
+class ErgomotionRaiseNumber : public number::Number {
+ public:
+  void set_cover(ErgomotionCover *c) { this->cover_ = c; }
+
+ protected:
+  void control(float value) override;
+  ErgomotionCover *cover_{nullptr};
 };
 
 class ErgomotionButton : public button::Button, public Parented<ErgomotionBed> {

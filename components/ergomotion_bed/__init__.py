@@ -13,7 +13,7 @@ from esphome.const import CONF_ID, CONF_PIN
 
 CODEOWNERS = []
 DEPENDENCIES = ["esp32"]
-AUTO_LOAD = ["sensor", "binary_sensor", "button", "cover"]
+AUTO_LOAD = ["sensor", "binary_sensor", "button", "cover", "number"]
 MULTI_CONF = True
 
 CONF_ERGOMOTION_BED_ID = "ergomotion_bed_id"
