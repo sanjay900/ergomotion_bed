@@ -29,6 +29,12 @@ static const uint8_t MASK_FLAT = 0x08;       // byte 5
 
 static const uint8_t FLAG_AUTONOMOUS = 0x04;  // status byte 11
 
+// Frame: [len][src][payload: len bytes][crc]
+static const size_t MAX_FRAME_PAYLOAD = 48;                // sanity limit for resync
+static const size_t MAX_FRAME_LEN = MAX_FRAME_PAYLOAD + 3;
+// Holds at most one partial frame plus a fresh read; process_buffer_() drains it.
+static const size_t RX_BUF_SIZE = 2 * MAX_FRAME_LEN;
+
 using Payload = std::array<uint8_t, 5>;
 
 enum class Motor : uint8_t { HEAD = 0, FOOT = 1 };
@@ -97,7 +103,8 @@ class ErgomotionBed : public Component {
   std::vector<ErgomotionCover *> covers_;
 
   bool uart_ok_{false};
-  std::vector<uint8_t> rx_buf_;
+  uint8_t rx_buf_[RX_BUF_SIZE]{};  // fixed: no heap use in loop()
+  size_t rx_len_{0};
   uint32_t last_rx_ms_{0};          // last time bytes arrived on the bus
   uint32_t last_bed_frame_ms_{0};   // last valid status frame from the bed
   uint32_t last_tx_ms_{0};
@@ -121,7 +128,8 @@ class ErgomotionBed : public Component {
   bool echo_warned_{false};
   uint8_t last_tx_[8]{};
   bool awaiting_echo_{false};
-  std::vector<uint8_t> last_unknown_;
+  uint8_t last_status_[MAX_FRAME_LEN]{};  // previous status frame, for change logging
+  size_t last_status_len_{0};
 
   // Last published values (to avoid flooding Home Assistant at ~7 Hz)
   int32_t last_head_pos_{-1}, last_foot_pos_{-1}, last_head_load_{-1}, last_foot_load_{-1};

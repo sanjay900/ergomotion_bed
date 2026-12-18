@@ -20,7 +20,6 @@ static const char *const TAG = "ergomotion_bed";
 // UART1 exists on every ESP32 variant and is not used by the logger.
 static const uart_port_t BED_UART = UART_NUM_1;
 static const int RX_RING_SIZE = 512;
-static const size_t MAX_FRAME_PAYLOAD = 48;   // sanity limit for resync
 static const uint32_t STALE_PARTIAL_MS = 50;  // drop half-received frames after this gap
 static const uint32_t CONNECTED_TIMEOUT_MS = 2000;
 // Bed broadcasts every ~139 ms. If we miss our slot after a frame (loop was busy),
@@ -99,7 +98,6 @@ void ErgomotionBed::setup() {
   esp_rom_gpio_connect_in_signal(gpio, U1RXD_IN_IDX, false);
 
   uart_flush_input(BED_UART);
-  this->rx_buf_.reserve(64);
   this->uart_ok_ = true;
   if (this->connected_sensor_ != nullptr)
     this->connected_sensor_->publish_state(false);
@@ -158,7 +156,7 @@ void ErgomotionBed::loop() {
       } else if (now - this->last_rx_ms_ >= this->tx_delay_ms_) {
         size_t pending = 0;
         uart_get_buffered_data_len(BED_UART, &pending);
-        if (pending == 0 && this->rx_buf_.empty())
+        if (pending == 0 && this->rx_len_ == 0)
           send = true;
       }
     }
@@ -174,20 +172,27 @@ void ErgomotionBed::loop() {
 }
 
 void ErgomotionBed::read_bus_(uint32_t now) {
-  uint8_t tmp[64];
-  int n;
   bool got = false;
-  while ((n = uart_read_bytes(BED_UART, tmp, sizeof(tmp), 0)) > 0) {
-    this->rx_buf_.insert(this->rx_buf_.end(), tmp, tmp + n);
+  while (true) {
+    if (this->rx_len_ >= RX_BUF_SIZE) {
+      // Unreachable: after process_buffer_() at most one partial frame
+      // (< MAX_FRAME_LEN bytes) remains. Defensive reset.
+      this->bad_frame_count_++;
+      this->rx_len_ = 0;
+    }
+    const int n = uart_read_bytes(BED_UART, this->rx_buf_ + this->rx_len_, RX_BUF_SIZE - this->rx_len_, 0);
+    if (n <= 0)
+      break;
+    this->rx_len_ += n;
     got = true;
+    this->process_buffer_();
   }
   if (got) {
     this->last_rx_ms_ = now;
-    this->process_buffer_();
-  } else if (!this->rx_buf_.empty() && now - this->last_rx_ms_ > STALE_PARTIAL_MS) {
-    ESP_LOGV(TAG, "Dropping %u stale bytes", (unsigned) this->rx_buf_.size());
+  } else if (this->rx_len_ > 0 && now - this->last_rx_ms_ > STALE_PARTIAL_MS) {
+    ESP_LOGV(TAG, "Dropping %u stale bytes", (unsigned) this->rx_len_);
     this->bad_frame_count_++;
-    this->rx_buf_.clear();
+    this->rx_len_ = 0;
   }
 }
 
@@ -195,7 +200,7 @@ void ErgomotionBed::read_bus_(uint32_t now) {
 // valid when the 8-bit sum of all bytes (including crc) == 0xFF.
 void ErgomotionBed::process_buffer_() {
   size_t pos = 0;
-  while (pos < this->rx_buf_.size()) {
+  while (pos < this->rx_len_) {
     const uint8_t len = this->rx_buf_[pos];
     if (len == 0 || len > MAX_FRAME_PAYLOAD) {
       pos++;
@@ -203,9 +208,9 @@ void ErgomotionBed::process_buffer_() {
       continue;
     }
     const size_t total = size_t(len) + 3;
-    if (this->rx_buf_.size() - pos < total)
+    if (this->rx_len_ - pos < total)
       break;  // wait for more bytes
-    const uint8_t *f = this->rx_buf_.data() + pos;
+    const uint8_t *f = this->rx_buf_ + pos;
     if (sum8(f, total) != 0xFF) {
       pos++;  // resync one byte later
       this->bad_frame_count_++;
@@ -214,8 +219,10 @@ void ErgomotionBed::process_buffer_() {
     this->handle_frame_(f, total);
     pos += total;
   }
-  if (pos > 0)
-    this->rx_buf_.erase(this->rx_buf_.begin(), this->rx_buf_.begin() + pos);
+  if (pos > 0) {
+    this->rx_len_ -= pos;
+    memmove(this->rx_buf_, this->rx_buf_ + pos, this->rx_len_);
+  }
 }
 
 void ErgomotionBed::handle_frame_(const uint8_t *f, size_t len) {
@@ -265,16 +272,14 @@ void ErgomotionBed::handle_status_(const uint8_t *f, size_t len) {
   const bool autonomous = flags & FLAG_AUTONOMOUS;
 
   // Log changes in the not-yet-understood bytes to help map light/massage/etc.
-  std::vector<uint8_t> unknown;
-  unknown.reserve(24);
-  unknown.push_back(f[3]);
-  for (size_t i = 4; i <= 17; i++)
-    unknown.push_back(f[i]);
-  for (size_t i = 26; i + 1 < len; i++)
-    unknown.push_back(f[i]);
-  if (unknown != this->last_unknown_) {
+  // Unknown bytes are 3..17 and 26..len-2 (everything but positions/loads/crc).
+  const bool unknown_changed = len != this->last_status_len_ ||
+                               memcmp(f + 3, this->last_status_ + 3, 15) != 0 ||
+                               memcmp(f + 26, this->last_status_ + 26, len - 27) != 0;
+  if (unknown_changed) {
     ESP_LOGD(TAG, "Status bytes 3-17: %s", Hex(f + 3, 15).c_str());
-    this->last_unknown_ = std::move(unknown);
+    memcpy(this->last_status_, f, len);
+    this->last_status_len_ = len;
   }
 
   auto pub = [](sensor::Sensor *s, int32_t &last, uint16_t v) {
